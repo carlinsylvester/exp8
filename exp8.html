@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GadgetMart Product Management</title>
+
+<style>
+  body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: #f7fafc;
+    margin: 0;
+    padding: 0;
+    color: #222;
+  }
+
+  header {
+    background: #0d47a1;
+    color: white;
+    padding: 15px 30px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+  }
+  header h1 { font-size: 1.5rem; }
+  header input {
+    padding: 6px 10px;
+    border-radius: 6px;
+    border: none;
+    width: 200px;
+  }
+
+  main {
+    padding: 20px;
+    max-width: 900px;
+    margin: 0 auto;
+  }
+
+  .btn {
+    background: #0d47a1;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 8px 12px;
+    cursor: pointer;
+    font-weight: bold;
+  }
+  .btn:hover { background: #1565c0; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+    background: white;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 6px 15px rgba(0,0,0,0.05);
+  }
+  th, td {
+    padding: 12px 14px;
+    border-bottom: 1px solid #eee;
+    text-align: left;
+  }
+  th {
+    background: #f1f5f9;
+    color: #0d47a1;
+  }
+  tr:hover { background: #f9fbfc; }
+
+  .actions button {
+    margin-right: 5px;
+  }
+
+  /* Modal */
+  .modal-bg {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(0,0,0,0.4);
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal {
+    background: white;
+    padding: 20px;
+    border-radius: 10px;
+    width: 350px;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+  }
+  .modal h3 {
+    margin-top: 0;
+    color: #0d47a1;
+  }
+  .modal input {
+    width: 100%;
+    padding: 8px;
+    margin: 6px 0 10px 0;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+  }
+  .modal .btn-close {
+    background: #ccc;
+    color: #000;
+  }
+  .modal-footer {
+    display: flex;
+    justify-content: space-between;
+  }
+  .msg {
+    text-align: center;
+    color: #0d47a1;
+    margin-top: 10px;
+  }
+</style>
+</head>
+
+<body>
+  <header>
+    <h1>GadgetMart Products</h1>
+    <div>
+      <input type="text" id="search" placeholder="Search..." />
+      <button class="btn" id="addBtn">+ Add Product</button>
+    </div>
+  </header>
+
+  <main>
+    <table id="productTable">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Category</th>
+          <th>Price ($)</th>
+          <th>Stock</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <div id="msg" class="msg"></div>
+  </main>
+
+  <!-- Modal -->
+  <div class="modal-bg" id="modalBg">
+    <div class="modal">
+      <h3 id="modalTitle">Add Product</h3>
+      <input type="text" id="name" placeholder="Product Name" />
+      <input type="text" id="category" placeholder="Category" />
+      <input type="number" id="price" placeholder="Price" />
+      <input type="number" id="stock" placeholder="Stock" />
+      <div class="modal-footer">
+        <button class="btn" id="saveBtn">Save</button>
+        <button class="btn btn-close" id="cancelBtn">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- Mock database ---
+    let products = [
+      { id: 1, name: "Wireless Earbuds X1", category: "Audio", price: 49.99, stock: 120 },
+      { id: 2, name: "Smartwatch S3", category: "Wearables", price: 129.99, stock: 50 },
+      { id: 3, name: "Bluetooth Speaker Boom", category: "Audio", price: 39.99, stock: 200 },
+      { id: 4, name: "4K Action Camera", category: "Cameras", price: 199.99, stock: 30 },
+    ];
+    let editId = null;
+
+    const tableBody = document.querySelector("#productTable tbody");
+    const msg = document.querySelector("#msg");
+    const modalBg = document.getElementById("modalBg");
+    const modalTitle = document.getElementById("modalTitle");
+    const nameInput = document.getElementById("name");
+    const categoryInput = document.getElementById("category");
+    const priceInput = document.getElementById("price");
+    const stockInput = document.getElementById("stock");
+
+    // Render products
+    function renderTable(data = products) {
+      tableBody.innerHTML = "";
+      if (data.length === 0) {
+        msg.textContent = "No products found.";
+        return;
+      } else msg.textContent = "";
+      data.forEach(p => {
+        const row = document.createElement("tr");
+        row.innerHTML = `
+          <td>${p.name}</td>
+          <td>${p.category}</td>
+          <td>${p.price.toFixed(2)}</td>
+          <td>${p.stock}</td>
+          <td class="actions">
+            <button class="btn" onclick="editProduct(${p.id})">Edit</button>
+            <button class="btn" style="background:#e53935" onclick="deleteProduct(${p.id})">Delete</button>
+          </td>`;
+        tableBody.appendChild(row);
+      });
+    }
+
+    // Simulate "fetch" delay
+    function fakeFetch(callback) {
+      msg.textContent = "⏳ Connecting to database...";
+      setTimeout(() => {
+        callback();
+        msg.textContent = "✅ Data loaded successfully!";
+      }, 600);
+    }
+
+    // Add product
+    function openModal(isEdit = false) {
+      modalBg.style.display = "flex";
+      modalTitle.textContent = isEdit ? "Edit Product" : "Add Product";
+    }
+    function closeModal() {
+      modalBg.style.display = "none";
+      nameInput.value = categoryInput.value = priceInput.value = stockInput.value = "";
+      editId = null;
+    }
+
+    document.getElementById("addBtn").onclick = () => openModal(false);
+    document.getElementById("cancelBtn").onclick = closeModal;
+
+    document.getElementById("saveBtn").onclick = () => {
+      const name = nameInput.value.trim();
+      const category = categoryInput.value.trim();
+      const price = parseFloat(priceInput.value);
+      const stock = parseInt(stockInput.value);
+      if (!name || !category || isNaN(price) || isNaN(stock)) {
+        alert("Please fill all fields correctly!");
+        return;
+      }
+
+      if (editId) {
+        const idx = products.findIndex(p => p.id === editId);
+        products[idx] = { id: editId, name, category, price, stock };
+        alert("Product updated successfully!");
+      } else {
+        const id = products.length ? Math.max(...products.map(p => p.id)) + 1 : 1;
+        products.push({ id, name, category, price, stock });
+        alert("Product added successfully!");
+      }
+      closeModal();
+      renderTable();
+    };
+
+    // Edit product
+    window.editProduct = function (id) {
+      const p = products.find(p => p.id === id);
+      if (!p) return;
+      editId = id;
+      nameInput.value = p.name;
+      categoryInput.value = p.category;
+      priceInput.value = p.price;
+      stockInput.value = p.stock;
+      openModal(true);
+    };
+
+    // Delete product
+    window.deleteProduct = function (id) {
+      if (confirm("Are you sure you want to delete this product?")) {
+        products = products.filter(p => p.id !== id);
+        renderTable();
+      }
+    };
+
+    // Search
+    document.getElementById("search").addEventListener("input", e => {
+      const term = e.target.value.toLowerCase();
+      const filtered = products.filter(
+        p => p.name.toLowerCase().includes(term) || p.category.toLowerCase().includes(term)
+      );
+      renderTable(filtered);
+    });
+
+    // Initial fake load
+    fakeFetch(renderTable);
+  </script>
+</body>
+</html>
